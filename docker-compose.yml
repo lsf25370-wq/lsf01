@@ -1,0 +1,77 @@
+version: '3.8'
+
+services:
+  redis:
+    image: redis:7-alpine
+    container_name: smartdoc-redis
+    ports:
+      - "6379:6379"
+    volumes:
+      - redis-data:/data
+    networks:
+      - smartdoc-network
+
+  milvus:
+    image: milvusdb/milvus:v2.3.0
+    container_name: smartdoc-milvus
+    ports:
+      - "19530:19530"
+      - "9091:9091"
+    volumes:
+      - milvus-data:/var/lib/milvus
+    environment:
+      - MILVUS_RUN_MODE=standalone
+    networks:
+      - smartdoc-network
+
+  backend:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    container_name: smartdoc-backend
+    ports:
+      - "8080:8080"
+    depends_on:
+      - redis
+      - milvus
+    environment:
+      - SPRING_REDIS_HOST=redis
+      - AI_SERVICE_URL=http://ai-service:8000
+    networks:
+      - smartdoc-network
+
+  ai-service:
+    build:
+      context: ./ai-service
+      dockerfile: Dockerfile
+    container_name: smartdoc-ai-service
+    ports:
+      - "8000:8000"
+    depends_on:
+      - milvus
+      - redis
+    environment:
+      - MILVUS_HOST=milvus
+      - REDIS_HOST=redis
+    networks:
+      - smartdoc-network
+
+  frontend:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+    container_name: smartdoc-frontend
+    ports:
+      - "5173:5173"
+    depends_on:
+      - backend
+    networks:
+      - smartdoc-network
+
+volumes:
+  redis-data:
+  milvus-data:
+
+networks:
+  smartdoc-network:
+    driver: bridge
