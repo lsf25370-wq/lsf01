@@ -74,7 +74,12 @@ async function send() {
   loading.value = true
   await nextTick(); scrollBottom()
   try {
-    const res = await qaApi.ask({ question: q, documentIds: selectedDocs.value.length ? selectedDocs.value : undefined, useCache: true })
+    // 构造对话历史（排除首条欢迎语，最多保留最近 12 条）
+    const history = messages.value
+      .filter(m => m.content && m.role !== 'system')
+      .slice(-12)
+      .map(m => ({ role: m.role, content: m.content }))
+    const res = await qaApi.ask({ question: q, documentIds: selectedDocs.value.length ? selectedDocs.value : undefined, history, useCache: true })
     messages.value.push({ role: 'assistant', content: res.data.answer, sources: res.data.sources, time: res.data.responseTime, cached: res.data.isCached })
   } catch {
     messages.value.push({ role: 'assistant', content: '抱歉，暂时无法回答。请确保 AI 服务已启动。' })

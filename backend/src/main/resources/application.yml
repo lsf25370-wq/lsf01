@@ -24,9 +24,6 @@ spring:
       hibernate:
         format_sql: true
   
-  autoconfigure:
-    exclude: org.springframework.boot.autoconfigure.data.redis.RedisAutoConfiguration,org.springframework.boot.autoconfigure.data.redis.RedisRepositoriesAutoConfiguration
-  
   servlet:
     multipart:
       max-file-size: 50MB

@@ -18,6 +18,17 @@ public class QAQuestionRequest {
     
     private List<Long> documentIds;
     
+    private List<ChatMessage> history;
+    
     @Builder.Default
     private Boolean useCache = true;
+    
+    @Data
+    @Builder
+    @NoArgsConstructor
+    @AllArgsConstructor
+    public static class ChatMessage {
+        private String role;
+        private String content;
+    }
 }

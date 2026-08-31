@@ -3,6 +3,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel
 from typing import List, Optional
 import os
+import json
 import uuid
 from dotenv import load_dotenv
 load_dotenv()
@@ -79,7 +80,7 @@ async def process_document(document_id: str = Form(...), file: UploadFile = File
         raise HTTPException(status_code=500, detail=str(e))
 
 @app.post("/api/ai/query", response_model=QAAnswer)
-async def query(question: str = Form(...), document_ids: Optional[str] = Form(None)):
+async def query(question: str = Form(...), document_ids: Optional[str] = Form(None), history: Optional[str] = Form(None)):
     try:
         engine = get_qa_engine()
         
@@ -87,7 +88,16 @@ async def query(question: str = Form(...), document_ids: Optional[str] = Form(No
         if document_ids:
             doc_ids = [id.strip() for id in document_ids.strip("[]").split(",")]
         
-        result = engine.query(question, doc_ids)
+        history_list = None
+        if history:
+            try:
+                parsed = json.loads(history)
+                if isinstance(parsed, list):
+                    history_list = parsed
+            except:
+                pass
+        
+        result = engine.query(question, doc_ids, history_list)
         
         return QAAnswer(
             answer=result.get("answer", "抱歉，暂时无法回答您的问题"),

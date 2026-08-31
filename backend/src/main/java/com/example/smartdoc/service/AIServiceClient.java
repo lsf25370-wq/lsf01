@@ -1,7 +1,9 @@
 package com.example.smartdoc.service;
 
+import com.example.smartdoc.dto.request.QAQuestionRequest;
 import com.example.smartdoc.dto.response.QAAnswerResponse;
 import com.example.smartdoc.entity.Document;
+import com.fasterxml.jackson.databind.ObjectMapper;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
@@ -22,6 +24,7 @@ import java.util.List;
 public class AIServiceClient {
     
     private final RestTemplate restTemplate;
+    private final ObjectMapper objectMapper;
     
     @Value("${ai.service.url}")
     private String aiServiceUrl;
@@ -47,7 +50,7 @@ public class AIServiceClient {
         }
     }
     
-    public QAAnswerResponse query(String question, List<Long> documentIds) {
+    public QAAnswerResponse query(String question, List<Long> documentIds, List<QAQuestionRequest.ChatMessage> history) {
         try {
             String url = aiServiceUrl + "/api/ai/query";
             
@@ -55,6 +58,9 @@ public class AIServiceClient {
             body.add("question", question);
             if (documentIds != null && !documentIds.isEmpty()) {
                 body.add("document_ids", documentIds.toString());
+            }
+            if (history != null && !history.isEmpty()) {
+                body.add("history", objectMapper.writeValueAsString(history));
             }
             
             HttpHeaders headers = new HttpHeaders();

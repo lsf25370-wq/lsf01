@@ -23,7 +23,8 @@ public class QAService {
     public QAAnswerResponse askQuestion(QAQuestionRequest request, User user) {
         long startTime = System.currentTimeMillis();
         
-        QAAnswerResponse response = aiServiceClient.query(request.getQuestion(), request.getDocumentIds());
+        QAAnswerResponse response = aiServiceClient.query(
+                request.getQuestion(), request.getDocumentIds(), request.getHistory());
         long responseTime = System.currentTimeMillis() - startTime;
         response.setResponseTime(responseTime);
         response.setIsCached(false);

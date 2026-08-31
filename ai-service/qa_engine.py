@@ -9,7 +9,8 @@ class QAEngine:
     def __init__(self):
         self.document_processor = DocumentProcessor()
         try:
-            self.redis_client = redis.Redis(host='localhost', port=6379, db=0, socket_connect_timeout=2)
+            redis_host = os.environ.get("REDIS_HOST", "localhost")
+            self.redis_client = redis.Redis(host=redis_host, port=6379, db=0, socket_connect_timeout=2)
             self.redis_client.ping()
         except:
             print("Redis not available, caching disabled")
@@ -61,17 +62,20 @@ class QAEngine:
         raw = question + (",".join(sorted(doc_ids)) if doc_ids else "")
         return f"qa:{hashlib.md5(raw.encode()).hexdigest()}"
     
-    def query(self, question, document_ids=None):
+    def query(self, question, document_ids=None, history=None):
         start_time = time.time()
         
-        ck = self._cache_key(question, document_ids)
-        if self.redis_client:
-            try:
-                cached = self.redis_client.get(ck)
-                if cached:
-                    return json.loads(cached)
-            except:
-                pass
+        # 带对话历史时不走缓存，保证上下文回答的准确性
+        ck = None
+        if not history:
+            ck = self._cache_key(question, document_ids)
+            if self.redis_client:
+                try:
+                    cached = self.redis_client.get(ck)
+                    if cached:
+                        return json.loads(cached)
+                except:
+                    pass
         
         similar_chunks = []
         try:
@@ -92,10 +96,23 @@ class QAEngine:
         
         context = "\n\n---\n\n".join([s['content'][:500] for s in sources]) if sources else ""
         
+        # 构造对话历史文本（最多保留最近 6 轮）
+        history_text = ""
+        if history:
+            lines = []
+            for msg in history[-6:]:
+                role = "用户" if msg.get("role") == "user" else "助手"
+                content = str(msg.get("content", ""))[:200]
+                lines.append(f"{role}: {content}")
+            history_text = "\n".join(lines)
+        
         # Try LLM first
         answer = None
         if self._llm_ready and context:
-            prompt = f"你是一个文档问答助手。根据以下文档内容用中文回答用户问题。\n\n文档内容：\n{context}\n\n用户问题：{question}\n\n请简洁回答："
+            prompt = f"你是一个文档问答助手。请根据以下文档内容和对话历史，用中文回答用户问题。\n\n文档内容：\n{context}\n\n对话历史：\n{history_text}\n\n用户问题：{question}\n\n请简洁回答："
+            answer = self._call_deepseek(prompt)
+        elif self._llm_ready and history_text:
+            prompt = f"你是一个智能助手。请结合对话历史回答用户问题。\n\n对话历史：\n{history_text}\n\n用户问题：{question}\n\n请简洁回答："
             answer = self._call_deepseek(prompt)
         elif self._llm_ready:
             answer = self._call_deepseek(question)
@@ -120,7 +137,7 @@ class QAEngine:
             "is_cached": False
         }
         
-        if self.redis_client:
+        if self.redis_client and ck:
             try:
                 self.redis_client.setex(ck, self.cache_ttl, json.dumps(result, ensure_ascii=False))
             except:

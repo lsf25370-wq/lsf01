@@ -13,7 +13,8 @@ class DocumentProcessor:
         self._try_load_model()
         
         try:
-            self.milvus_client = MilvusClient(uri="http://localhost:19530")
+            milvus_host = os.environ.get("MILVUS_HOST", "localhost")
+            self.milvus_client = MilvusClient(uri=f"http://{milvus_host}:19530")
             self._init_collection()
         except Exception as e:
             print(f"Failed to connect to Milvus: {e}")
