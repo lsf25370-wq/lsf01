@@ -1,5 +1,6 @@
 from fastapi import FastAPI, File, UploadFile, Form, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import StreamingResponse
 from pydantic import BaseModel
 from typing import List, Optional
 import os
@@ -107,6 +108,35 @@ async def query(question: str = Form(...), document_ids: Optional[str] = Form(No
         )
     except Exception as e:
         raise HTTPException(status_code=500, detail=str(e))
+
+@app.post("/api/ai/query-stream")
+async def query_stream(question: str = Form(...), document_ids: Optional[str] = Form(None),
+                       history: Optional[str] = Form(None)):
+    """SSE 流式问答接口"""
+    def event_stream():
+        engine = get_qa_engine()
+        
+        doc_ids = None
+        if document_ids:
+            doc_ids = [id.strip() for id in document_ids.strip("[]").split(",")]
+        
+        history_list = None
+        if history:
+            try:
+                parsed = json.loads(history)
+                if isinstance(parsed, list):
+                    history_list = parsed
+            except:
+                pass
+        
+        for chunk in engine.query_stream(question, doc_ids, history_list):
+            yield f"data: {json.dumps({'type': 'chunk', 'content': chunk}, ensure_ascii=False)}\n\n"
+        yield f"data: {json.dumps({'type': 'sources', 'sources': engine.last_stream_sources}, ensure_ascii=False)}\n\n"
+        yield "data: [DONE]\n\n"
+    
+    return StreamingResponse(event_stream(), media_type="text/event-stream",
+                             headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"})
+
 
 @app.delete("/api/ai/delete-document/{document_id}")
 async def delete_document(document_id: str):

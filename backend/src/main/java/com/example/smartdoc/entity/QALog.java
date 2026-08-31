@@ -23,11 +23,17 @@ public class QALog {
     @Column(name = "user_id")
     private Long userId;
     
+    @Column(name = "conversation_id", length = 64)
+    private String conversationId;
+    
     @Column(nullable = false, columnDefinition = "TEXT")
     private String question;
     
     @Column(columnDefinition = "TEXT")
     private String answer;
+    
+    @Column(columnDefinition = "TEXT")
+    private String sources;
     
     @Column(name = "document_ids", length = 500)
     private String documentIds;

@@ -7,5 +7,23 @@ export const qaApi = {
       method: 'post',
       data
     })
+  },
+  conversations() {
+    return request({
+      url: '/api/qa/conversations',
+      method: 'get'
+    })
+  },
+  history(conversationId) {
+    return request({
+      url: `/api/qa/conversations/${conversationId}`,
+      method: 'get'
+    })
+  },
+  clear(conversationId) {
+    return request({
+      url: `/api/qa/conversations/${conversationId}`,
+      method: 'delete'
+    })
   }
 }

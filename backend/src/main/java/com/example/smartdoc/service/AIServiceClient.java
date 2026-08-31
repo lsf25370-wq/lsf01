@@ -15,8 +15,17 @@ import org.springframework.util.MultiValueMap;
 import org.springframework.web.client.RestTemplate;
 
 import java.io.File;
+import java.io.InputStream;
+import java.net.URI;
+import java.net.URLEncoder;
+import java.net.http.HttpClient;
+import java.net.http.HttpRequest;
+import java.net.http.HttpResponse;
+import java.nio.charset.StandardCharsets;
+import java.time.Duration;
 import java.util.Collections;
 import java.util.List;
+import java.util.stream.Collectors;
 
 @Slf4j
 @Service
@@ -83,6 +92,49 @@ public class AIServiceClient {
                 .responseTime(0L)
                 .isCached(false)
                 .build();
+    }
+    
+    public InputStream streamQuery(String question, List<Long> documentIds,
+                                   List<QAQuestionRequest.ChatMessage> history) throws Exception {
+        String url = aiServiceUrl + "/api/ai/query-stream";
+        
+        MultiValueMap<String, String> body = new LinkedMultiValueMap<>();
+        body.add("question", question);
+        if (documentIds != null && !documentIds.isEmpty()) {
+            body.add("document_ids", documentIds.toString());
+        }
+        if (history != null && !history.isEmpty()) {
+            body.add("history", objectMapper.writeValueAsString(history));
+        }
+        
+        HttpClient client = HttpClient.newBuilder()
+                .connectTimeout(Duration.ofSeconds(10))
+                .build();
+        HttpRequest request = HttpRequest.newBuilder()
+                .uri(URI.create(url))
+                .header("Content-Type", "application/x-www-form-urlencoded")
+                .POST(HttpRequest.BodyPublishers.ofString(encodeForm(body)))
+                .build();
+        HttpResponse<InputStream> response = client.send(request,
+                HttpResponse.BodyHandlers.ofInputStream());
+        
+        if (response.statusCode() != 200) {
+            throw new RuntimeException("AI stream service error: " + response.statusCode());
+        }
+        return response.body();
+    }
+    
+    private String encodeForm(MultiValueMap<String, String> form) {
+        return form.entrySet().stream()
+                .flatMap(e -> e.getValue().stream().map(v -> {
+                    try {
+                        return URLEncoder.encode(e.getKey(), StandardCharsets.UTF_8)
+                                + "=" + URLEncoder.encode(v, StandardCharsets.UTF_8);
+                    } catch (Exception ex) {
+                        return "";
+                    }
+                }))
+                .collect(Collectors.joining("&"));
     }
     
     public void deleteDocumentVectors(Long documentId) {

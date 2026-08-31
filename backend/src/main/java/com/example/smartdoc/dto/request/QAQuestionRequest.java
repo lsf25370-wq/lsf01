@@ -18,6 +18,8 @@ public class QAQuestionRequest {
     
     private List<Long> documentIds;
     
+    private String conversationId;
+    
     private List<ChatMessage> history;
     
     @Builder.Default
